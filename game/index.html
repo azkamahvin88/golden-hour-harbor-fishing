@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Golden Hour Harbor — dawn-to-dusk mangrove fishing</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    font-family: "Trebuchet MS", "Segoe UI", Verdana, sans-serif;
+    background: #06222b; color: #fff7e6; display: flex;
+  }
+  #stage { position: relative; flex: 1 1 auto; min-width: 0; }
+  canvas#scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+
+  /* ---------- top HUD ---------- */
+  #hud {
+    position: absolute; top: 0; left: 0; right: 0; z-index: 5;
+    display: flex; align-items: stretch; gap: 10px; padding: 12px 14px;
+    pointer-events: none;
+  }
+  .brand {
+    background: linear-gradient(160deg, rgba(84,38,8,.88), rgba(46,20,4,.88));
+    border: 2px solid #ffb84d; border-radius: 14px; padding: 8px 16px 9px;
+    box-shadow: 0 6px 22px rgba(0,0,0,.45);
+  }
+  .brand h1 { font-size: 27px; letter-spacing: .5px; color: #ffd97a; text-shadow: 0 2px 0 #7a3c00; white-space: nowrap; }
+  .brand p { font-size: 13px; color: #ffe9bd; white-space: nowrap; }
+  .stat {
+    background: rgba(4,38,48,.86); border: 2px solid rgba(127,231,220,.55);
+    border-radius: 14px; padding: 6px 16px 8px; text-align: center; min-width: 118px;
+    box-shadow: 0 6px 22px rgba(0,0,0,.4);
+  }
+  .stat .lab { font-size: 12px; font-weight: 700; letter-spacing: 1.6px; color: #8fe8dc; }
+  .stat .val { font-size: 30px; font-weight: 900; line-height: 1.05; color: #ffffff; }
+  .stat.gold { border-color: #ffcf5e; }
+  .stat.gold .lab { color: #ffd97a; }
+  .stat.gold .val { color: #ffe08a; }
+  #hud .spacer { flex: 1; }
+  #clockbox { min-width: 168px; }
+  #clockbox .val { font-size: 26px; }
+
+  /* ---------- bottom centre: action + tension ---------- */
+  #actionbar {
+    position: absolute; left: 50%; transform: translateX(-50%); bottom: 16px; z-index: 6;
+    width: min(680px, 92%); text-align: center; pointer-events: none;
+  }
+  #prompt {
+    display: inline-block; font-size: 24px; font-weight: 900; color: #fff;
+    background: rgba(6,40,50,.82); border: 2px solid rgba(255,217,122,.8);
+    padding: 9px 26px; border-radius: 999px; text-shadow: 0 2px 4px rgba(0,0,0,.6);
+    box-shadow: 0 8px 26px rgba(0,0,0,.45);
+  }
+  #prompt b { color: #ffd97a; }
+  #meterwrap { margin-top: 10px; display: none; }
+  #meterlabel { font-size: 15px; font-weight: 900; letter-spacing: 2px; color: #fff; text-shadow: 0 2px 5px #000; margin-bottom: 4px; }
+  #meter {
+    position: relative; height: 30px; border-radius: 999px; overflow: hidden;
+    background: linear-gradient(90deg,#2e9e5b 0 55%,#e8c832 55% 78%,#d63a2a 78% 100%);
+    border: 3px solid rgba(255,255,255,.9); box-shadow: 0 6px 20px rgba(0,0,0,.5);
+  }
+  #meter .safe { position: absolute; top: 0; bottom: 0; left: 34%; width: 30%; background: rgba(255,255,255,.28); border-left: 3px dashed #fff; border-right: 3px dashed #fff; }
+  #needle { position: absolute; top: -2px; bottom: -2px; width: 8px; margin-left: -4px; background: #fff; border-radius: 4px; box-shadow: 0 0 10px #000; }
+  #progresswrap { margin-top: 7px; height: 16px; border-radius: 999px; background: rgba(0,0,0,.55); border: 2px solid rgba(255,255,255,.75); overflow: hidden; }
+  #progressfill { height: 100%; width: 0%; background: linear-gradient(90deg,#ffb84d,#ffe08a); transition: width .12s linear; }
+  #powerwrap { margin-top: 10px; display: none; height: 24px; border-radius: 999px; background: rgba(0,0,0,.55); border: 3px solid rgba(255,255,255,.9); overflow: hidden; }
+  #powerfill { height: 100%; width: 0%; background: linear-gradient(90deg,#37c8a3,#ffd97a,#ff7a3c); }
+
+  /* ---------- catch card ---------- */
+  #catchcard {
+    position: absolute; left: 50%; top: 19%; transform: translate(-50%,0) scale(.92); z-index: 8;
+    width: 430px; max-width: 92%; text-align: center; opacity: 0; pointer-events: none;
+    background: linear-gradient(170deg, rgba(255,248,225,.97), rgba(255,226,160,.97));
+    color: #4a2a05; border: 4px solid #ffb84d; border-radius: 22px; padding: 16px 22px 18px;
+    box-shadow: 0 22px 60px rgba(0,0,0,.55); transition: opacity .18s, transform .18s;
+  }
+  #catchcard.show { opacity: 1; transform: translate(-50%,0) scale(1); }
+  #catchcard .kicker { font-size: 14px; font-weight: 900; letter-spacing: 3px; color: #b06a00; }
+  #catchcard h2 { font-size: 40px; line-height: 1.05; color: #6b3a00; }
+  #catchcard .rarity { display: inline-block; margin: 6px 0 4px; font-size: 16px; font-weight: 900; letter-spacing: 2px; padding: 3px 16px; border-radius: 999px; color: #fff; }
+  #catchcard .nums { font-size: 24px; font-weight: 900; }
+  #catchcard .sub { font-size: 16px; color: #7a5410; font-weight: 700; }
+
+  /* ---------- toast ---------- */
+  #toast {
+    position: absolute; left: 18px; bottom: 18px; z-index: 7; max-width: 420px;
+    font-size: 18px; font-weight: 800; line-height: 1.35; color: #fff7e6;
+    background: rgba(6,40,50,.88); border-left: 6px solid #ffb84d; border-radius: 12px;
+    padding: 12px 16px; opacity: 0; transition: opacity .25s; pointer-events: none;
+    box-shadow: 0 10px 30px rgba(0,0,0,.45);
+  }
+  #toast.show { opacity: 1; }
+
+  /* ---------- right rail: log / shop / quests ---------- */
+  #rail {
+    flex: 0 0 336px; height: 100%; display: flex; flex-direction: column; z-index: 9;
+    background: linear-gradient(180deg, #0a3542, #06222b);
+    border-left: 3px solid rgba(255,184,77,.65);
+    box-shadow: -12px 0 34px rgba(0,0,0,.45);
+  }
+  #railhead { padding: 14px 16px 8px; }
+  #railhead .zone { font-size: 25px; font-weight: 900; color: #ffd97a; line-height: 1.1; }
+  #railhead .zonesub { font-size: 14px; color: #bfe9e2; font-weight: 700; }
+  #zonebtns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
+  #zonebtns button, .tabbtn {
+    font: inherit; font-size: 13px; font-weight: 800; color: #dff6f1; cursor: pointer;
+    background: rgba(255,255,255,.08); border: 2px solid rgba(127,231,220,.35);
+    border-radius: 10px; padding: 7px 2px;
+  }
+  #zonebtns button.on { background: #ffb84d; color: #4a2a05; border-color: #ffe08a; }
+  #tabs { display: flex; gap: 6px; padding: 10px 16px 0; }
+  .tabbtn { flex: 1; font-size: 16px; padding: 9px 2px; border-radius: 12px 12px 0 0; border-bottom: none; }
+  .tabbtn.on { background: #fff3d6; color: #6b3a00; border-color: #ffb84d; }
+  #panel {
+    flex: 1; overflow-y: auto; margin: 0 12px; padding: 14px 14px 18px;
+    background: #fff3d6; color: #4a2a05; border: 3px solid #ffb84d; border-radius: 0 0 16px 16px;
+    scrollbar-width: thin;
+  }
+  #panel h3 { font-size: 19px; color: #6b3a00; margin: 4px 0 8px; }
+  #panel .bigworth { font-size: 34px; font-weight: 900; color: #0a6b4f; line-height: 1.1; }
+  #panel .worthlab { font-size: 13px; font-weight: 900; letter-spacing: 1.6px; color: #b06a00; }
+  .row { display: flex; justify-content: space-between; gap: 8px; font-size: 16px; font-weight: 700; padding: 5px 0; border-bottom: 1px dashed rgba(160,106,0,.4); }
+  .row .r { font-weight: 900; white-space: nowrap; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+  .cell {
+    border-radius: 10px; padding: 7px 3px 6px; text-align: center; font-size: 11px; font-weight: 800;
+    background: rgba(255,255,255,.65); border: 2px solid rgba(160,106,0,.35); color: #6b3a00; line-height: 1.25;
+  }
+  .cell .dot { width: 26px; height: 15px; margin: 0 auto 3px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; }
+  .cell.locked { opacity: .45; filter: grayscale(1); }
+  .buybtn, .sellbtn {
+    font: inherit; font-size: 15px; font-weight: 900; cursor: pointer; border-radius: 10px;
+    padding: 6px 14px; border: 2px solid #0a6b4f; background: #12a37a; color: #fff;
+  }
+  .buybtn:disabled { background: #c9b98f; border-color: #a68d55; cursor: default; }
+  .sellbtn { width: 100%; font-size: 20px; padding: 12px; margin: 10px 0 4px; background: linear-gradient(180deg,#ffb84d,#f08c1a); border-color: #b06a00; color: #4a2a05; }
+  .quest { font-size: 15px; font-weight: 700; padding: 7px 0; border-bottom: 1px dashed rgba(160,106,0,.4); }
+  .quest .bar { height: 9px; border-radius: 99px; background: rgba(0,0,0,.14); margin-top: 4px; overflow: hidden; }
+  .quest .bar i { display: block; height: 100%; background: #12a37a; }
+  .quest.done { color: #0a6b4f; }
+  #railfoot { padding: 10px 16px 14px; font-size: 13.5px; line-height: 1.55; color: #bfe9e2; font-weight: 700; }
+  #railfoot b { color: #ffd97a; }
+  #gearline { font-size: 15px; font-weight: 900; color: #fff; padding: 8px 16px 0; }
+  #gearline span { color: #8fe8dc; }
+  @media (max-width: 1080px) { #rail { flex-basis: 288px; } .brand h1 { font-size: 21px; } .stat .val { font-size: 23px; } }
+</style>
+</head>
+<body>
+  <div id="stage">
+    <canvas id="scene"></canvas>
+    <div id="hud">
+      <div class="brand">
+        <h1>GOLDEN HOUR HARBOR</h1>
+        <p>48 species &middot; 6 zones &middot; dawn to dusk</p>
+      </div>
+      <div class="stat"><div class="lab">CATCH COUNT</div><div class="val" id="hCatch">0</div></div>
+      <div class="stat gold"><div class="lab">COINS</div><div class="val" id="hCoins">0</div></div>
+      <div class="stat gold"><div class="lab">DAY WORTH</div><div class="val" id="hWorth">0</div></div>
+      <div class="spacer"></div>
+      <div class="stat" id="clockbox"><div class="lab" id="hPhase">DAWN</div><div class="val" id="hClock">05:40</div></div>
+    </div>
+
+    <div id="catchcard">
+      <div class="kicker" id="ccKick">CAUGHT!</div>
+      <h2 id="ccName">Golden Arowana</h2>
+      <div><span class="rarity" id="ccRarity">LEGENDARY</span></div>
+      <div class="nums" id="ccNums">4.2 kg &middot; 380 coins</div>
+      <div class="sub" id="ccSub">New species in your logbook!</div>
+    </div>
+
+    <div id="toast"></div>
+
+    <div id="actionbar">
+      <div id="prompt">Hold <b>mouse / SPACE</b> to charge your cast</div>
+      <div id="powerwrap"><div id="powerfill"></div></div>
+      <div id="meterwrap">
+        <div id="meterlabel">REEL TENSION — KEEP THE NEEDLE IN THE GREEN</div>
+        <div id="meter"><div class="safe"></div><div id="needle"></div></div>
+        <div id="progresswrap"><div id="progressfill"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <aside id="rail">
+    <div id="railhead">
+      <div class="zone" id="zoneName">Mangrove Shallows</div>
+      <div class="zonesub" id="zoneSub">Zone 1 of 6 &middot; keys 1–6 to travel</div>
+      <div id="zonebtns"></div>
+    </div>
+    <div id="gearline"></div>
+    <div id="tabs">
+      <button class="tabbtn on" data-tab="log">DAY LOG</button>
+      <button class="tabbtn" data-tab="shop">SHOP</button>
+      <button class="tabbtn" data-tab="quests">QUESTS</button>
+    </div>
+    <div id="panel"></div>
+    <div id="railfoot">
+      <b>Mouse / SPACE</b> cast &amp; reel &middot; <b>A/D</b> aim &middot; <b>1–6</b> zone<br>
+      <b>B</b> bait &middot; <b>R</b> rod &middot; <b>L</b> log &middot; <b>S</b> shop &middot; <b>Q</b> quests &middot; <b>M</b> mute
+    </div>
+  </aside>
+
+<script src="src/data.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/scene.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>
